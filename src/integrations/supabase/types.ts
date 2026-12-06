@@ -996,11 +996,38 @@ export type Database = {
           reviewer_name: string
         }[]
       }
+      get_provider_visit_details: {
+        Args: {
+          p_from?: string
+          p_offset?: number
+          p_provider_id: string
+          p_to?: string
+        }
+        Returns: {
+          email: string
+          full_name: string
+          phone: string
+          total_count: number
+          user_id: string
+          visit_id: string
+          visited_at: string
+        }[]
+      }
       get_top_providers: {
         Args: { p_days?: number; p_limit?: number }
         Returns: {
           last_view: string
           logo_url: string
+          name: string
+          provider_id: string
+          subscribers: number
+          views: number
+        }[]
+      }
+      get_top_providers_by_date: {
+        Args: { p_from?: string; p_to?: string }
+        Returns: {
+          last_view: string
           name: string
           provider_id: string
           subscribers: number
