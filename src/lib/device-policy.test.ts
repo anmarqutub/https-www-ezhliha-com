@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { summarizeDevices } from './device-policy';
+import { MAX_APPROVED_DEVICES, summarizeDevices } from './device-policy';
+test('customer device allowance is three devices', () => {
+  assert.equal(MAX_APPROVED_DEVICES, 3);
+});
 test('four different devices and addresses are reported as 4 and 4', () => {
   assert.deepEqual(summarizeDevices([
     {device_sid:'sid:one', ip:'192.0.2.1'}, {device_sid:'sid:two', ip:'192.0.2.2'},

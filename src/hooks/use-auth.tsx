@@ -139,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (claimed?.status === "approved" || claimed?.status === "admin") {
               res = await verify({ data: { sessionId: sid } });
             } else if (claimed?.status === "pending") {
-              res = { valid: false, admin: false, status: "pending", ...claimed };
+              res = { valid: false, admin: false, ...claimed };
             }
           } catch {
             return; /* network blip — retry next tick */
@@ -148,7 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!res.valid && !res.admin) {
           kickedRef.current = true;
           stopPolling();
-          const msg = (res as { status?: string }).status === "pending"
+          const msg = res.status === "pending"
             ? sharingMessage(res)
             : "تم إلغاء الوصول من هذا الجهاز.";
           setAccessError(msg); setSession(null);
