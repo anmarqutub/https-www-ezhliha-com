@@ -6,8 +6,10 @@ export function summarizeDevices(devices: { device_sid: string; ip: string | nul
     addressCount: new Set(current.map((device) => device.ip).filter((ip): ip is string => Boolean(ip))).size,
   };
 }
-export function sharingMessage(counts: { deviceCount?: number; addressCount?: number }) {
-  const count = counts.deviceCount ?? 0;
-  const addresses = counts.addressCount ?? 0;
-  return `مشاركة الحساب ممنوعة. حسابك مسجّل على ${count} أجهزة و${addresses} عناوين شبكة مختلفة. المسموح ${MAX_APPROVED_DEVICES} أجهزة؛ هذا الجهاز يحتاج موافقة الإدارة. إذا الأجهزة مو لك، تواصلي معنا. عدد عناوين الشبكة ما يعني بالضرورة عدد المدن.`;
+export function sharingMessage(_counts: { deviceCount?: number; addressCount?: number }) {
+  return `مشاركة الحساب ممنوعة.
+حسابك مسجّل على [${MAX_APPROVED_DEVICES}] أجهزة ولا يمكن الدخول بجهاز رابع.
+المسموح ٣ أجهزة فقط؛ هذا الجهاز يحتاج موافقة الإدارة.
+
+إذا كانت الأجهزة مو لك تواصل معنا على الواتساب: 0506036094`;
 }
