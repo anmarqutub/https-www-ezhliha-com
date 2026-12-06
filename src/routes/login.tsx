@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthShell } from "./signup";
+import { AccountAccessMessage } from "@/components/AccountAccessMessage";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -52,7 +53,7 @@ function LoginPage() {
           <span>كلمة المرور</span>
           <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
         </label>
-        {(accessError || error) && <div role="alert" className="auth-error">{accessError || error}</div>}
+        {(accessError || error) && <div role="alert" className="auth-error"><AccountAccessMessage message={accessError || error || ""} /></div>}
         <button className="auth-btn" disabled={submitting}>{submitting ? "..." : "تسجيل الدخول"}</button>
         <div className="auth-switch" style={{ textAlign: "center" }}>
           <Link to="/forgot-password">نسيت كلمة المرور؟</Link>

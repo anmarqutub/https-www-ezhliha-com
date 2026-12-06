@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { claimSession, verifySession, heartbeat } from "@/lib/session.functions";
 import { toast } from "sonner";
 import { sharingMessage } from "@/lib/device-policy";
+import { AccountAccessMessage } from "@/components/AccountAccessMessage";
 
 type Role = "admin" | "user";
 
@@ -70,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               stopPolling(); stopHeartbeat();
               const msg = sharingMessage(res);
               setAccessError(msg); setSession(null);
-              toast.error(msg, { duration: 10000 });
+              toast.error(<AccountAccessMessage message={msg} />, { duration: 10000 });
               await supabase.auth.signOut({ scope: "local" });
               return;
             }
@@ -153,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             : "تم إلغاء الوصول من هذا الجهاز.";
           setAccessError(msg); setSession(null);
           stopHeartbeat();
-          toast.error(msg);
+          toast.error(<AccountAccessMessage message={msg} />);
           await supabase.auth.signOut({ scope: "local" });
         }
       } catch {
