@@ -3,7 +3,7 @@ import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const MAX_AUTO_DEVICES = 2;
+import { summarizeDevices } from "@/lib/device-policy";
 
 function getClientIp(): string {
   let ip = getRequestIP({ xForwardedFor: true }) ?? "";
@@ -31,60 +31,34 @@ function deviceKey(_ip: string | null, sid: string): string {
   return `sid:${sid}`;
 }
 
-// Claim this device. Returns the device's status:
-//   - "approved": ok to use
-//   - "pending":  3rd+ device, awaiting admin approval
-//   - "admin":    user is admin (bypasses device limit)
+// Registration is atomic per user so concurrent sign-ins cannot exceed the cap.
 export const claimSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ sessionId: z.string().min(8) }).parse(d))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     if (await isAdmin(supabase, userId)) return { status: "admin" as const };
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const ua = getRequestHeader("user-agent") ?? null;
-    const ip = getClientIp() || null;
-    const key = deviceKey(ip, data.sessionId);
-    const now = new Date().toISOString();
-
-    // Existing device (matched by IP-based key)?
-    const { data: existing } = await supabaseAdmin
-      .from("user_devices")
-      .select("id, approved")
-      .eq("user_id", userId)
-      .eq("device_sid", key)
-      .maybeSingle();
-
-    if (existing) {
-      await supabaseAdmin
-        .from("user_devices")
-        .update({ last_seen_at: now, user_agent: ua, ip })
-        .eq("id", existing.id);
-      return { status: existing.approved ? ("approved" as const) : ("pending" as const) };
-    }
-
-    // Count currently approved devices for this user (sid-keyed).
-    const { count } = await supabaseAdmin
-      .from("user_devices")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("approved", true)
-      .like("device_sid", "sid:%");
-
-    const autoApprove = (count ?? 0) < MAX_AUTO_DEVICES;
-
-    await supabaseAdmin.from("user_devices").insert({
-      user_id: userId,
-      device_sid: key,
-      user_agent: ua,
-      ip,
-      approved: autoApprove,
-      approved_at: autoApprove ? now : null,
+    const result = await supabaseAdmin.rpc("claim_customer_device", {
+      p_user_id: userId,
+      p_device_sid: deviceKey(null, data.sessionId),
+      p_ip: getClientIp() || "",
+      p_user_agent: getRequestHeader("user-agent") ?? "",
     });
-
-    return { status: autoApprove ? ("approved" as const) : ("pending" as const) };
+    if (result.error) throw new Error("تعذّر التحقق من الأجهزة، حاولي مرة ثانية.");
+    const row = result.data?.[0];
+    if (!row) throw new Error("تعذّر التحقق من الأجهزة، حاولي مرة ثانية.");
+    return {
+      status: row.status === "approved" ? "approved" as const : "pending" as const,
+      deviceCount: row.device_count, addressCount: row.address_count,
+    };
   });
+
+async function deviceCounts(client: any, userId: string) {
+  const { data, error } = await client.from("user_devices").select("device_sid,ip").eq("user_id", userId).like("device_sid", "sid:%");
+  if (error) throw new Error("تعذّر التحقق من الأجهزة، حاولي مرة ثانية.");
+  return summarizeDevices(data ?? []);
+}
 
 // Check whether this device is still approved. If no device row exists for
 // this sid yet (first load of an existing signed-in session, or legacy
@@ -119,7 +93,7 @@ export const verifySession = createServerFn({ method: "POST" })
           .eq("id", dev.id);
         return { valid: true, admin: false, status: "approved" as const };
       }
-      return { valid: false, admin: false, status: "pending" as const };
+      return { valid: false, admin: false, status: "pending" as const, ...await deviceCounts(supabaseAdmin, userId) };
     }
 
     // Migrate a legacy ip:-keyed row if one exists, preserving approval.
@@ -141,6 +115,7 @@ export const verifySession = createServerFn({ method: "POST" })
         valid: !!legacy.approved,
         admin: false,
         status: legacy.approved ? ("approved" as const) : ("pending" as const),
+        ...(!legacy.approved ? await deviceCounts(supabaseAdmin, userId) : {}),
       };
     }
 

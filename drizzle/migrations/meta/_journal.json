@@ -36,6 +36,13 @@
       "when": 1796561843386,
       "tag": "0004_provider_visit_date_details",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796562120914,
+      "tag": "0005_atomic_device_claim",
+      "breakpoints": true
     }
   ]
 }

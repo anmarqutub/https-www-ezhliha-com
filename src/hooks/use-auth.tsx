@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { claimSession, verifySession, heartbeat } from "@/lib/session.functions";
 import { toast } from "sonner";
+import { sharingMessage } from "@/lib/device-policy";
 
 type Role = "admin" | "user";
 
@@ -13,6 +14,8 @@ interface AuthContextValue {
   roles: Role[];
   isAdmin: boolean;
   loading: boolean;
+  accessError: string | null;
+  clearAccessError: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -38,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
+  const [accessError, setAccessError] = useState<string | null>(null);
   const claim = useServerFn(claimSession);
   const verify = useServerFn(verifySession);
   const beat = useServerFn(heartbeat);
@@ -49,46 +53,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const claimGraceRef = useRef(Date.now() + 60000);
 
   useEffect(() => {
+    let active = true;
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
-      setSession(s);
-      if (s?.user) {
-        setTimeout(() => fetchRoles(s.user.id), 0);
-        startHeartbeat();
-        if (event === "SIGNED_IN") {
-          // Reuse the persistent device sid for this browser. Do NOT rotate,
-          // or every token refresh / tab focus would register a new device.
-          const sid = getOrCreateDeviceSid();
-          claim({ data: { sessionId: sid } })
-            .then(async (res) => {
-              if (res?.status === "pending") {
-                kickedRef.current = true;
-                stopPolling();
-                stopHeartbeat();
-                toast.error(
-                  "هذا جهاز جديد. وصلت الحد المسموح (جهازين). الطلب مرسل للإدارة، تواصل معنا للموافقة.",
-                  { duration: 8000 }
-                );
-                await supabase.auth.signOut();
-              }
-            })
-            .catch(() => {});
-        }
+      // Keep the session hidden until its device has been checked. Never show
+      // protected content briefly and then bounce a rejected device back.
+      if (s?.user && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
+        setLoading(true);
+        kickedRef.current = false;
+        claimGraceRef.current = Date.now() + 60000;
+        setTimeout(async () => {
+          try {
+            const res = await claim({ data: { sessionId: getOrCreateDeviceSid() } });
+            if (!active) return;
+            if (res.status === "pending") {
+              kickedRef.current = true;
+              stopPolling(); stopHeartbeat();
+              const msg = sharingMessage(res);
+              setAccessError(msg); setSession(null);
+              toast.error(msg, { duration: 10000 });
+              await supabase.auth.signOut({ scope: "local" });
+              return;
+            }
+            setAccessError(null);
+            await fetchRoles(s.user.id);
+            if (!active || kickedRef.current) return;
+            setSession(s); startHeartbeat();
+          } catch {
+            if (!active) return;
+            setAccessError("تعذّر التحقق من أجهزة حسابك، حاولي تسجيل الدخول مرة ثانية.");
+            setSession(null);
+            await supabase.auth.signOut({ scope: "local" });
+          } finally {
+            if (active) setLoading(false);
+          }
+        }, 0);
+      } else if (!s) {
+        setSession(null); setRoles([]); setLoading(false);
+        stopPolling(); stopHeartbeat();
       } else {
-        setRoles([]);
-        stopPolling();
-        stopHeartbeat();
-      }
-    });
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      if (data.session?.user) {
-        startHeartbeat();
-        fetchRoles(data.session.user.id).finally(() => setLoading(false));
-      } else {
-        setLoading(false);
+        setSession((current) => current ? s : null);
       }
     });
     return () => {
+      active = false;
       sub.subscription.unsubscribe();
       stopPolling();
       stopHeartbeat();
@@ -132,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (claimed?.status === "approved" || claimed?.status === "admin") {
               res = await verify({ data: { sessionId: sid } });
             } else if (claimed?.status === "pending") {
-              res = { valid: false, admin: false, status: "pending" } as typeof res;
+              res = { valid: false, admin: false, status: "pending", ...claimed };
             }
           } catch {
             return; /* network blip — retry next tick */
@@ -142,10 +149,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           kickedRef.current = true;
           stopPolling();
           const msg = (res as { status?: string }).status === "pending"
-            ? "بانتظار موافقة الإدارة على هذا الجهاز."
+            ? sharingMessage(res)
             : "تم إلغاء الوصول من هذا الجهاز.";
+          setAccessError(msg); setSession(null);
+          stopHeartbeat();
           toast.error(msg);
-          await supabase.auth.signOut();
+          await supabase.auth.signOut({ scope: "local" });
         }
       } catch {
         /* network blip — ignore */
@@ -198,12 +207,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     roles,
     isAdmin: roles.includes("admin"),
     loading,
+    accessError,
+    clearAccessError: () => setAccessError(null),
     signOut: async () => {
-      try {
-        localStorage.removeItem(SID_KEY);
-      } catch {
-        /* ignore */
-      }
+      // Logging out must not turn this same browser into a new device.
       await supabase.auth.signOut();
     },
   };

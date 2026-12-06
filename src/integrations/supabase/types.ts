@@ -985,6 +985,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_customer_device: {
+        Args: {
+          p_device_sid: string
+          p_ip: string
+          p_user_agent: string
+          p_user_id: string
+        }
+        Returns: {
+          address_count: number
+          device_count: number
+          status: string
+        }[]
+      }
       get_provider_reviews: {
         Args: { p_provider_id: string }
         Returns: {

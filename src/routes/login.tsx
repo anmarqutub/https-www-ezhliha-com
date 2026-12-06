@@ -6,12 +6,19 @@ import { AuthShell } from "./signup";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
-  head: () => ({ meta: [{ title: "تسجيل الدخول — إزهليها" }] }),
+  head: () => ({ meta: [
+    { title: "تسجيل الدخول — إزهليها" },
+    { name: "description", content: "سجّلي دخولك لحساب إزهليها." },
+    { property: "og:title", content: "تسجيل الدخول — إزهليها" },
+    { property: "og:description", content: "سجّلي دخولك لحساب إزهليها." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 function LoginPage() {
   const navigate = useNavigate();
-  const { session, isAdmin, loading } = useAuth();
+  const { session, isAdmin, loading, accessError, clearAccessError } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +31,7 @@ function LoginPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    clearAccessError();
     setSubmitting(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setSubmitting(false);
@@ -44,7 +52,7 @@ function LoginPage() {
           <span>كلمة المرور</span>
           <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
         </label>
-        {error && <div className="auth-error">{error}</div>}
+        {(accessError || error) && <div role="alert" className="auth-error">{accessError || error}</div>}
         <button className="auth-btn" disabled={submitting}>{submitting ? "..." : "تسجيل الدخول"}</button>
         <div className="auth-switch" style={{ textAlign: "center" }}>
           <Link to="/forgot-password">نسيت كلمة المرور؟</Link>

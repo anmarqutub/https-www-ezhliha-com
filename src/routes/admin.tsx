@@ -745,7 +745,7 @@ function UsersTab() {
               <button onClick={() => setDevUserId(null)} style={{ border: "none", background: "transparent", fontSize: 22, cursor: "pointer" }}>×</button>
             </div>
             <p style={{ fontSize: 12, color: "#666", marginTop: 0, marginBottom: 12 }}>
-              يُسمح تلقائياً بأول جهازين. الجهاز الثالث وما بعده يحتاج موافقتك.
+              يُسمح تلقائياً بأول ٣ أجهزة. الجهاز الرابع وما بعده يحتاج موافقتك.
             </p>
             {devLoading && <p>جارٍ التحميل...</p>}
             {devData && devData.length === 0 && <p style={{ color: "#777" }}>لا توجد أجهزة بعد.</p>}
