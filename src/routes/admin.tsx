@@ -1035,6 +1035,8 @@ function DashboardTab() {
         </div>
       </div>
 
+      <TopVisitedCard />
+
       {/* Top lists grid */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, marginBottom: 24 }}>
         <RankCard
@@ -1108,6 +1110,77 @@ function StatCard({ label, value, hint, color, progress }: { label: string; valu
           <div style={{ width: `${Math.min(100, progress)}%`, height: "100%", background: color ?? "#640000" }} />
         </div>
       )}
+    </div>
+  );
+}
+
+function TopVisitedCard() {
+  const [days, setDays] = useState<number | null>(7);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["admin-top-visited", days],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_top_providers", days == null ? { p_limit: 20 } : { p_days: days, p_limit: 20 });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const ranges: { label: string; value: number | null }[] = [
+    { label: "اليوم", value: 1 },
+    { label: "الأسبوع", value: 7 },
+    { label: "الشهر", value: 30 },
+    { label: "الكل", value: null },
+  ];
+  return (
+    <div className="adm-card" style={{ marginBottom: 24 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+        <h3 style={{ fontWeight: 700, fontSize: 15 }}>المزودين الأكثر زيارة</h3>
+        <div style={{ display: "flex", gap: 6 }}>
+          {ranges.map((r) => (
+            <button
+              key={r.label}
+              onClick={() => setDays(r.value)}
+              style={{
+                padding: "5px 12px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer",
+                border: "1px solid #640000",
+                background: days === r.value ? "#640000" : "#fff",
+                color: days === r.value ? "#fff" : "#640000",
+              }}
+            >{r.label}</button>
+          ))}
+        </div>
+      </div>
+      <p style={{ fontSize: 12, color: "#9A8A8A", marginBottom: 12 }}>زيارات الأدمن ما تنحسب. الترتيب حسب عدد المشتركات المختلفات.</p>
+      {isLoading ? <p className="adm-empty">جاري التحميل…</p>
+        : error ? <p className="adm-empty">تعذّر تحميل الزيارات</p>
+        : !data || data.length === 0 ? <p className="adm-empty">ما فيه زيارات في هذي الفترة</p>
+        : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead>
+                <tr style={{ textAlign: "right", color: "#5A4A4A", borderBottom: "1px solid #E8DADA" }}>
+                  <th style={{ padding: "8px 6px", width: 36 }}>#</th>
+                  <th style={{ padding: "8px 6px" }}>المزود</th>
+                  <th style={{ padding: "8px 6px", whiteSpace: "nowrap" }}>المشتركات</th>
+                  <th style={{ padding: "8px 6px", whiteSpace: "nowrap" }}>الزيارات</th>
+                  <th style={{ padding: "8px 6px", whiteSpace: "nowrap" }}>آخر زيارة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((r, i) => (
+                  <tr key={r.provider_id} style={{ borderBottom: "1px solid #F4ECEC" }}>
+                    <td style={{ padding: "8px 6px", fontWeight: 700, color: "#640000" }}>{i + 1}</td>
+                    <td style={{ padding: "8px 6px" }}>
+                      <a href={`/provider/${r.provider_id}`} target="_blank" rel="noreferrer" style={{ color: "#2A1A1A", fontWeight: 600 }}>{r.name}</a>
+                    </td>
+                    <td style={{ padding: "8px 6px", fontWeight: 700 }}>{r.subscribers}</td>
+                    <td style={{ padding: "8px 6px" }}>{r.views}</td>
+                    <td style={{ padding: "8px 6px", color: "#9A8A8A", whiteSpace: "nowrap" }}>{new Date(r.last_view).toLocaleString("ar-SA-u-ca-gregory", { dateStyle: "short", timeStyle: "short" })}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
     </div>
   );
 }

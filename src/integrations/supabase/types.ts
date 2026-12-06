@@ -515,6 +515,36 @@ export type Database = {
           },
         ]
       }
+      provider_views: {
+        Row: {
+          created_at: string
+          id: string
+          provider_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          provider_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          provider_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_views_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       providers: {
         Row: {
           active: boolean
@@ -964,6 +994,17 @@ export type Database = {
           is_mine: boolean
           rating: number
           reviewer_name: string
+        }[]
+      }
+      get_top_providers: {
+        Args: { p_days?: number; p_limit?: number }
+        Returns: {
+          last_view: string
+          logo_url: string
+          name: string
+          provider_id: string
+          subscribers: number
+          views: number
         }[]
       }
       has_role: {

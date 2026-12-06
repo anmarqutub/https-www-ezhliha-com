@@ -209,6 +209,18 @@ function ProviderPage() {
 
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, [id]);
 
+  // تسجيل زيارة المشتركة لصفحة المزود (الأدمن ما ينحسب، ونفس المزود مرة كل ٣٠ دقيقة)
+  useEffect(() => {
+    if (authLoading || !user || isAdmin || provider?.id !== id) return;
+    const key = `ez_pv_${id}`;
+    try {
+      const last = Number(sessionStorage.getItem(key) ?? 0);
+      if (Date.now() - last < 30 * 60 * 1000) return;
+      sessionStorage.setItem(key, String(Date.now()));
+    } catch { /* ignore */ }
+    void supabase.from("provider_views").insert({ provider_id: id, user_id: user.id }).then(() => undefined);
+  }, [authLoading, user, isAdmin, provider?.id, id]);
+
   useEffect(() => {
     supabase.from("cities").select("id,name_ar").eq("active", true).order("sort_order")
       .then(({ data }) => setAllCities((data ?? []) as Array<{ id: string; name_ar: string }>));
